@@ -1,0 +1,85 @@
+name: Atualizar dados
+
+on:
+  schedule:
+    - cron: '23 9 * * *'     # 6h23 em Brasilia (9h23 UTC). Minuto "quebrado" falha menos que a hora cheia
+    - cron: '47 12 * * *'    # reserva: 9h47 em Brasilia. So trabalha se a de cima nao rodou
+  workflow_dispatch:         # botao "Run workflow" para rodar na mao
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ja atualizou hoje?
+        id: chk
+        run: |
+          HOJE=$(date -u +%F)
+          ULTIMA=$(cat data/ultima_execucao.txt 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$ULTIMA" = "$HOJE" ]; then
+            echo "pular=true" >> "$GITHUB_OUTPUT"
+            echo "Ja atualizado hoje. Nada a fazer."
+          else
+            echo "pular=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.chk.outputs.pular != 'true'
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Instalar bibliotecas
+        if: steps.chk.outputs.pular != 'true'
+        run: pip install -r requirements.txt
+
+      - name: Baixar dados do Power BI
+        if: steps.chk.outputs.pular != 'true'
+        run: python scripts/extrair.py
+
+      - name: Baixar tabela Brasil (mapa)
+        id: brasil
+        if: steps.chk.outputs.pular != 'true'
+        continue-on-error: true      # se falhar, o resto segue com o ultimo data/brasil.csv bom; o aviso vermelho vem no fim
+        run: python scripts/extrair_brasil.py
+
+      - name: Baixar encaminhamentos (BI da Casa Civil)
+        id: casacivil
+        if: steps.chk.outputs.pular != 'true'
+        continue-on-error: true      # se falhar, o painel segue com os valores anteriores; o aviso vermelho vem no fim
+        run: python scripts/extrair_casa_civil.py
+
+      - name: Gerar JSONs
+        if: steps.chk.outputs.pular != 'true'
+        run: python scripts/gerar_json.py
+
+      - name: Salvar no repositorio
+        if: steps.chk.outputs.pular != 'true'
+        run: |
+          git config user.name "bot-dados"
+          git config user.email "bot@users.noreply.github.com"
+          date -u +%F > data/ultima_execucao.txt
+          git add data
+          git diff --staged --quiet || git commit -m "Atualizacao $(date -u +%F)"
+          git push
+
+      - name: Avisar se a tabela Brasil falhou
+        if: steps.chk.outputs.pular != 'true' && steps.brasil.outcome == 'failure'
+        run: |
+          echo "::error::A tabela Brasil nao foi baixada. Os JSONs foram gerados com o ultimo data/brasil.csv salvo (mapa defasado). Veja o passo 'Baixar tabela Brasil (mapa)'."
+          exit 1
+
+      - name: Avisar se o BI da Casa Civil falhou
+        if: steps.chk.outputs.pular != 'true' && steps.casacivil.outcome == 'failure'
+        run: |
+          echo "::error::Os encaminhamentos da Casa Civil nao foram baixados. O painel segue com os valores anteriores. Veja o passo 'Baixar encaminhamentos (BI da Casa Civil)' e data/casa_civil/catalogo.txt."
+          exit 1
