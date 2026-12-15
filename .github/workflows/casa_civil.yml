@@ -1,0 +1,49 @@
+name: Casa Civil - testar extracao
+
+on:
+  workflow_dispatch:         # so roda no botao "Run workflow"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
+jobs:
+  casa-civil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Instalar bibliotecas
+        run: pip install -r requirements.txt
+
+      - name: Ler o BI da Casa Civil (sempre salva o catalogo, mesmo se falhar)
+        id: cc
+        continue-on-error: true
+        run: python scripts/extrair_casa_civil.py
+
+      - name: Gerar JSONs (inclui encaminhamentos)
+        if: steps.cc.outcome == 'success'
+        run: python scripts/gerar_json.py
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "bot-dados"
+          git config user.email "bot@users.noreply.github.com"
+          git add data
+          git diff --staged --quiet || git commit -m "Casa Civil $(date -u +%F)"
+          git push
+
+      - name: Falhar se a extracao nao deu certo
+        if: steps.cc.outcome == 'failure'
+        run: |
+          echo "::error::Nao achei a serie de encaminhamentos. Abra data/casa_civil/catalogo.txt no repositorio e, se preciso, crie data/fixos/casa_civil_mapa.json."
+          exit 1
