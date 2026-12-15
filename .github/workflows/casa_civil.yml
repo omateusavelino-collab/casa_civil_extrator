@@ -29,7 +29,12 @@ jobs:
       - name: Ler o BI da Casa Civil
         id: cc
         continue-on-error: true      # mesmo se falhar, o catalogo e os csv sao salvos no proximo passo
-        run: python scripts/extrair_casa_civil.py
+        run: |
+          mkdir -p data/casa_civil
+          python scripts/extrair_casa_civil.py > data/casa_civil/log.txt 2>&1
+          codigo=$?
+          cat data/casa_civil/log.txt
+          exit $codigo
 
       - name: Salvar no repositorio
         run: |
@@ -43,5 +48,5 @@ jobs:
       - name: Falhar se a extracao nao deu certo
         if: steps.cc.outcome == 'failure'
         run: |
-          echo "::error::Nao achei a serie de encaminhamentos. Abra data/casa_civil/catalogo.txt no repositorio e, se preciso, crie data/fixos/casa_civil_mapa.json."
+          echo "::error::A extracao dos encaminhamentos falhou. Veja o log do passo 'Ler o BI da Casa Civil' e data/casa_civil/log.txt."
           exit 1
