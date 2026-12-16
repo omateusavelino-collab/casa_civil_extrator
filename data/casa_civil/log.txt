@@ -1,9 +1,11 @@
-  GET wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/745c5cd3-b907-45dd-a5ff-4a0de0c1 -> HTTP 200
+  GET wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/745c5cd3-b907-45dd-a5ff-4a0 -> HTTP 200
 Relatorio 'processos_SEI_casa_civil_Externo' | modelId 7105094 | ultima atualizacao 2026-12-15T11:52:37.383
-  POST wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata?synchronous=true -> HTTP 200
+  POST wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata -> HTTP 200
   enviados: {2020: 90, 2021: 149, 2022: 323, 2023: 363, 2024: 748, 2025: 779, 2026: 666}
-  POST wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata?synchronous=true -> HTTP 200
+  POST wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata -> HTTP 200
   reenvios: {2020: 58, 2021: 127, 2022: 55, 2023: 390, 2024: 77, 2025: 13, 2026: 14}
-OK: data/casa_civil.json gravado, anos 2020-2026
+  POST wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata -> HTTP 200
+  AVISO: mes a mes de 'enviados' indisponivel (ValueError('mes nao reconhecido: 0')). Painel fica sem o ritmo mensal.
+OK: data/casa_civil.json gravado, anos 2020-2026 (sem mes a mes)
   enviados: igual ao valor antigo do painel
   reenvios: igual ao valor antigo do painel
